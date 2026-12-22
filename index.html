@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="et">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Toomemäe päkapikujaht</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Mountains+of+Christmas:wght@700&family=Nunito:wght@400;800&display=swap">
+<style>
+:root{--night:#132a46;--snow:#f4f8fc;--berry:#b5213b;--spruce:#1d5c45;--gold:#ffcb52}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{display:flex;flex-direction:column;height:100dvh;background:var(--night);color:var(--snow);font:400 17px/1.45 Nunito,system-ui,sans-serif}
+header{padding:calc(8px + env(safe-area-inset-top)) 16px 8px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+h1,h2{font-family:'Mountains of Christmas',cursive;margin:0;line-height:1.1}
+h1{font-size:25px}h2{font-size:28px;color:var(--berry)}
+#map{flex:1;min-height:180px}
+#panel{background:var(--snow);color:var(--night);padding:14px 16px calc(14px + env(safe-area-inset-bottom));max-height:58%;overflow:auto;border-top:8px solid;border-image:repeating-linear-gradient(45deg,var(--berry) 0 12px,#fff 12px 24px) 8}
+button{display:block;width:100%;margin-top:8px;padding:13px;border:0;border-radius:12px;background:var(--spruce);color:#fff;font:800 17px Nunito,sans-serif}
+button.alt{background:#dbe5ee;color:var(--night)}
+button.no{background:var(--berry);opacity:.6}
+.fact{background:#fff1c9;padding:10px 12px;border-radius:12px}
+.letters{font:800 20px Nunito,sans-serif;letter-spacing:4px;color:var(--gold);white-space:nowrap}
+.pin{font-size:30px;line-height:30px;text-align:center}
+.flake{position:fixed;top:-20px;color:#fff;pointer-events:none;z-index:999;animation:fall linear infinite}
+@keyframes fall{to{transform:translate(30px,105vh)}}
+@media(prefers-reduced-motion:reduce){.flake{display:none}}
+</style>
+</head>
+<body>
+<header><h1>Päkapikujaht</h1><span class="letters" id="word"></span></header>
+<div id="map"></div>
+<main id="panel" aria-live="polite"></main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+const W='PÄKAPIKK';
+const P=[
+{n:"Püssirohukelder",ll:[58.37921,26.71907],clue:"Mäe nõlva sees on maja, kus kunagi hoiti midagi väga plahvatavat.",
+q:"Mis tegutseb püssirohukeldris tänapäeval?",a:["Söögikoht","Rongijaam","Loomaaed"],
+f:"Kelder ehitati 18. sajandil sõjaväe püssirohulaoks ja sellel on erakordselt kõrge lagi.",t:"Tehke üheskoos kõige vaiksem ja siis kõige valjem „pauk!“."},
+{n:"Tähetorn",ll:[58.37878,26.72007],clue:"Siit vaadati tähti. Võib-olla ka Petlemma oma!",
+q:"Mida mõõtis siit alguse saanud tööga tuntud Struve kaar?",a:["Maakera kuju ja suurust","Lumehangede sügavust","Jõuluvana saani kiirust"],
+f:"Tartu tähetorn on Struve geodeetilise kaare punkt ja kuulub UNESCO maailmapärandisse.",t:"Igaüks näitab kätega üht tähtkuju. Teised arvavad!"},
+{n:"Inglisild",ll:[58.37959,26.71767],clue:"Otsi heledat silda, mille nimes peitub tiivuline.",
+q:"Kelle reljeef ilustab Inglisilda?",a:["Ülikooli esimese rektori Parroti","Jõuluvana","Rootsi kuninga"],
+f:"Sild valmis 1838. Arvatakse, et nimi tuleb inglise stiilis pargist, mitte inglitest.",t:"Kui lähed sillal esimest korda, soovi midagi ja hoia hinge kinni, kuni oled üle."},
+{n:"Kuradisild",ll:[58.37893,26.71590],clue:"Inglil on tume vastand. Leia see!",
+q:"Mis aastal praegune Kuradisild valmis?",a:["1913","1632","1991"],
+f:"Sild ehitati Romanovite dünastia 300. aastapäevaks ja sellel on keiser Aleksander I kujutis.",t:"Silla all hüüdke koos „Häid jõule!“ ja kuulake kaja."},
+{n:"Toomkirik",ll:[58.38038,26.71444],clue:"Suur punane kirik, millel pole enam katust.",
+q:"Mis tegutseb tänapäeval kiriku taastatud osas?",a:["Ülikooli muuseum","Piparkoogivabrik","Ujula"],
+f:"Kirikut hakati ehitama juba 13. sajandil. Hiljem tehti selle ossa ülikooli raamatukogu.",t:"Loendage koos, mitu suurt akent näete ühel küljel."},
+{n:"K. J. Petersoni kuju",ll:[58.38073,26.71444],clue:"Noor luuletaja, mantel seljas, seisab kiriku lähedal.",
+q:"Kust kuhu Peterson kuulsalt jala kõndis?",a:["Riiast Tartusse","Tallinnast Narva","Tartust Lapimaale"],
+f:"Tema sünnipäeval, 14. märtsil, tähistatakse emakeelepäeva.",t:"Mõelge kahe reaga jõululuuletus, mis riimub."},
+{n:"Musumägi",ll:[58.38119,26.71368],clue:"Väike küngas, mille nimi teeb põsed punaseks.",
+q:"Mida on jõulude ajal kombeks teha mistletoe ehk puuvõõriku all?",a:["Musitada","Aevastada","Magada"],
+f:"Musumägi on armunute tuntud kohtumispaik.",t:"Kõigile üks musi või suur kalli!"},
+{n:"Baeri ausammas",ll:[58.38093,26.71591],clue:"Teadlane istub mõtlikult. Tema nägu oli kunagi rahatähel.",
+q:"Millisel Eesti rahatähel oli Karl Ernst von Baer?",a:["2-kroonisel","100-kroonisel","5-eurosel"],
+f:"Baer avastas imetajate munaraku. Tudengid on tema pead šampusega pesnud.",t:"Laulge koos üks jõululaul. Päkapikk kuulab!"}];
+const $=id=>document.getElementById(id);
+let S={i:0,s:0};
+try{S=JSON.parse(localStorage.getItem('jaht3'))||S}catch(e){}
+const save=()=>{try{localStorage.setItem('jaht3',JSON.stringify(S))}catch(e){}};
+let map,me,mark,pos,tries;
+if(window.L){
+ map=L.map('map').setView([58.3801,26.7168],16);
+ L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}).addTo(map);
+ new ResizeObserver(()=>map.invalidateSize()).observe($('map'));
+}else $('map').textContent='Kaart ei laadinud. Kontrolli internetti ja värskenda lehte.';
+function show(html,btns){
+ $('panel').innerHTML=html;$('panel').scrollTop=0;
+ btns.forEach(([t,fn,c])=>{const b=document.createElement('button');b.textContent=t;b.className=c||'';b.onclick=()=>fn(b);$('panel').append(b)});
+}
+const word=()=>$('word').textContent=[...W].map((c,i)=>i<S.i?c:'·').join('');
+const dist=()=>pos&&map?Math.round(map.distance(pos,P[S.i].ll)):null;
+function status(){const d=dist(),e=$('d');if(e&&d!==null)e.textContent=d<=35?'Olete kohal! 🎉':'Kaugus: '+d+' m'}
+function locate(){
+ if(!navigator.geolocation||!map)return;
+ navigator.geolocation.watchPosition(g=>{pos=[g.coords.latitude,g.coords.longitude];
+  me?me.setLatLng(pos):me=L.circleMarker(pos,{radius:9,color:'#fff',fillColor:'#1976d2',fillOpacity:1}).addTo(map);status()},
+  ()=>{const e=$('d');if(e)e.textContent='Asukohta ei saa. Kasutage kaarti.'},{enableHighAccuracy:true});
+}
+function go(){
+ word();if(mark)mark.remove();
+ if(S.i>=P.length)return end();
+ const p=P[S.i];tries=0;
+ if(map){mark=L.marker(p.ll,{icon:L.divIcon({className:'pin',html:'🎄',iconSize:[30,30]})}).addTo(map);map.setView(p.ll,17)}
+ show(`<h2>Punkt ${S.i+1}/${P.length}</h2><p>${p.clue}</p><p><b id="d">Otsige kuuske kaardil.</b></p>`,
+ [['Oleme kohal',()=>{const d=dist();if(d!==null&&d>60&&!confirm('GPS näitab '+d+' m. Kas olete kindlasti kohal?'))return;quiz()}],
+  ['Näita mind ja kuuske',()=>{if(map)pos?map.fitBounds([pos,p.ll],{padding:[40,40]}):map.setView(p.ll,17)},'alt']]);
+ status();
+}
+function quiz(){
+ const p=P[S.i],opts=p.a.map((t,i)=>[t,i]).sort(()=>Math.random()-.5);
+ show(`<h2>${p.n}</h2><p>${p.q}</p>`,opts.map(([t,i])=>[t,b=>{
+  if(i){tries++;b.className='no';b.disabled=true;return}
+  const pts=tries?1:2;S.s+=pts;S.i++;save();word();
+  show(`<h2>Õige! ${'⭐'.repeat(pts)}</h2><p>Saite tähe <b>${W[S.i-1]}</b>.</p><p class="fact"><b>Kas teadsid?</b> ${p.f}</p><p><b>Pere ülesanne:</b> ${p.t}</p>`,[['Järgmine punkt',go]]);
+ },'alt']));
+}
+function end(){
+ show(`<h2>Päkapikk on leitud! 🎅</h2><p>Salasõna on <b>${W}</b>!</p><p>Kogusite ${S.s} tärni ${P.length*2}-st.</p><p class="fact">Auhinnaks on kakao ja piparkoogid!</p>`,
+ [['Mängi uuesti',()=>{S={i:0,s:0};save();go()}]]);
+}
+for(let i=0;i<18;i++){const f=document.createElement('span');f.className='flake';f.textContent='❄';f.style.cssText=`left:${Math.random()*100}%;opacity:.7;animation-duration:${7+Math.random()*9}s;animation-delay:-${Math.random()*9}s`;document.body.append(f)}
+word();
+show(`<h2>Tere, otsijad!</h2><p>Päkapikk pillas Toomemäel oma nime tähed laiali. Leidke 8 punkti ja vastake küsimustele.</p><p>Jalas olgu libisemiskindlad saapad ja lapsed püsigu silmapiiril. Lubage telefonil asukohta kasutada.</p>`,
+[[S.i?'Jätka mängu':'Alusta jahti',()=>{locate();go()}]]);
+</script>
+</body>
+</html>
